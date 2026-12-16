@@ -101,4 +101,28 @@ final class ServicesAutoloaderServiceTest extends TestCase
         $this->assertCount(11, $after);
         $this->assertArrayNotHasKey($file, $after);
     }
+
+    public function test_discover_skips_empty_paths_without_warning(): void
+    {
+        $service = $this->makeService(false);
+        $paths = array_merge(['', null], $this->discoveryPaths(), ['']);
+
+        set_error_handler(static function (int $severity, string $message): bool {
+            if (str_contains($message, 'open_basedir') || str_contains($message, 'is_dir')) {
+                throw new \RuntimeException('Unexpected filesystem warning: ' . $message);
+            }
+
+            return false;
+        });
+
+        try {
+            $files = $service->discover($paths);
+            $map = $service->autoload([], $paths, $this->noopCallback());
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertNotEmpty($files);
+        $this->assertCount(12, $map);
+    }
 }

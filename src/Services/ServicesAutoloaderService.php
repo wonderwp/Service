@@ -782,13 +782,17 @@ class ServicesAutoloaderService
     {
         if (is_array($directoryPath) && !empty($directoryPath)) {
             foreach ($directoryPath as $path) {
+                // Empty strings trigger open_basedir warnings on is_dir('') under Kinsta/nginx.
+                if (!is_string($path) || $path === '') {
+                    continue;
+                }
                 if (is_dir($path)) {
                     $files = array_merge($files, $this->discover($path));
-                } elseif (is_string($path) && class_exists($path)) {
+                } elseif (class_exists($path)) {
                     $files[] = $path;
                 }
             }
-        } elseif (is_string($directoryPath) && is_dir($directoryPath)) {
+        } elseif (is_string($directoryPath) && $directoryPath !== '' && is_dir($directoryPath)) {
             $scannedFiles = scandir($directoryPath);
             foreach ($scannedFiles as $file) {
                 if ($file === '.' || $file === '..') {
@@ -801,7 +805,7 @@ class ServicesAutoloaderService
                     $files[] = $filePath;
                 }
             }
-        } elseif (is_string($directoryPath) && class_exists($directoryPath)) {
+        } elseif (is_string($directoryPath) && $directoryPath !== '' && class_exists($directoryPath)) {
             $files[] = $directoryPath;
         }
         return apply_filters('wwp-abstractservice/files-discovery', $files, $directoryPath, $this, get_called_class());
